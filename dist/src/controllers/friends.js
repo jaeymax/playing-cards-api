@@ -139,8 +139,10 @@ const getFriendRequests = (req, res) => __awaiter(void 0, void 0, void 0, functi
 exports.getFriendRequests = getFriendRequests;
 const getFriendshipStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
-        const userId = req.user.id;
+        const userId = req.user.userId;
         const { friend_id } = req.params;
+        console.log('friend_id', friend_id);
+        console.log('request params', req.params);
         if (!friend_id) {
             return res.status(400).json({
                 message: "Friend ID is required",
@@ -224,7 +226,7 @@ const getFriendshipStatus = (req, res) => __awaiter(void 0, void 0, void 0, func
         let direction = null;
         if (relationship.status === "pending") {
             direction =
-                relationship.requester_id === userId ? "outgoing" : "incoming";
+                relationship.requester_id == userId ? "outgoing" : "incoming";
         }
         return res.status(200).json({
             status: relationship.status,

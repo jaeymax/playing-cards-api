@@ -131,9 +131,12 @@ const getFriendRequests = async (req: Request, res: Response) => {
 
 const getFriendshipStatus = async (req: Request, res: Response) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     const { friend_id } = req.params;
+
+    console.log('friend_id', friend_id)
+    console.log('request params', req.params)
 
     if (!friend_id) {
       return res.status(400).json({
@@ -228,7 +231,7 @@ const getFriendshipStatus = async (req: Request, res: Response) => {
 
     if (relationship.status === "pending") {
       direction =
-        relationship.requester_id === userId ? "outgoing" : "incoming";
+        relationship.requester_id == userId ? "outgoing" : "incoming";
     }
 
     return res.status(200).json({
