@@ -13,6 +13,10 @@ import {
   getSwissTournamentLobbyData,
 } from "./tournament";
 import {
+  checkForEndOfHandAchievements,
+  checkForEndOfMatchAchievements,
+  createUserAchievement,
+  getAchievementByCode,
   getGamesByCodes,
   getMatchLoser,
   getMatchWinner,
@@ -25,6 +29,7 @@ import {
   updateWinnerWonCount,
 } from "../utils";
 import { settleCashChallenge } from "../services/cashChallengeSettlerService";
+import { createNotification } from "../services/notification";
 
 export const getDealingSequence = (game: any) => {
   const dealingSequence: any[] = [];
@@ -305,17 +310,19 @@ const endGame = async (game: any) => {
     game_code: game.code,
     num_players: game.players.length,
   });
+  
+  const winner = getMatchWinner(game) as GamePlayer;
 
   if (winning_card.card.rank == "6" || winning_card.card.rank == "7") {
-    points = calculateSpecialPoints(
+    points = await calculateSpecialPoints(
       game.completed_tricks,
       game.completed_tricks.length - 1,
       "",
       game.completed_tricks.length - 1,
+      winner.user.id
     );
   }
 
-  const winner = getMatchWinner(game) as GamePlayer;
   let loser = null;
   if (game.player_count == 2) {
     loser = getMatchLoser(game) as GamePlayer;
@@ -323,6 +330,8 @@ const endGame = async (game: any) => {
   winner.score += points;
   const tournament = await isTournamentMatch(game.id);
   await updateGamePlayersScores(game);
+
+  await checkForEndOfHandAchievements(game, winner.user.id, winning_card.card.rank, points);
 
   if (winner.score >= game.win_points) {
     game.status = "completed";
@@ -432,6 +441,9 @@ const endGame = async (game: any) => {
         );
       }
     }
+
+    await checkForEndOfMatchAchievements(game, winner.user.id, winner.score, game.win_points);
+
   } else {
     await saveGame(game.code, game);
     setTimeout(() => {
@@ -524,12 +536,13 @@ const getCardValue = (card: any) => {
   return card.card.value;
 };
 
-const calculateSpecialPoints = (
+const calculateSpecialPoints = async (
   completed_tricks: any,
   trick_number: number,
   next_card_suit: string,
   last_trick_index: number,
-): number => {
+  winner_id:number
+): Promise<number> => {
   if (trick_number <= 0) return 0;
 
   const trick = completed_tricks[trick_number];
@@ -547,11 +560,12 @@ const calculateSpecialPoints = (
   if (winning_card_rank == "6") {
     return (
       3 +
-      calculateSpecialPoints(
+      await calculateSpecialPoints(
         completed_tricks,
         trick_number - 1,
         winning_card_suit,
         last_trick_index,
+        winner_id
       )
     );
   }
@@ -579,16 +593,28 @@ const calculateSpecialPoints = (
         //console.log("the seven was played before the six");
         return (
           2 +
-          calculateSpecialPoints(
+          await calculateSpecialPoints(
             completed_tricks,
             trick_number - 1,
             winning_card_suit,
             last_trick_index,
+            winner_id
           )
         );
       } else {
-        //  console.log("7 was used to counter a six");
-        if (trick_number == last_trick_index) return 1;
+         console.log("7 was used to counter a six");
+        if (trick_number == last_trick_index){
+
+        const achievement = await getAchievementByCode("SEVEN_OVER_SIX");
+        // we award sever_over_six achievement here
+        const result = await createUserAchievement(winner_id, achievement.id);
+        if(result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            createNotification(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+          return 1;
+        }
+
         return 0;
       }
     }
@@ -597,11 +623,12 @@ const calculateSpecialPoints = (
     //  else it doesn't score so return zero
     return (
       2 +
-      calculateSpecialPoints(
+      await calculateSpecialPoints(
         completed_tricks,
         trick_number - 1,
         winning_card_suit,
         last_trick_index,
+        winner_id
       )
     );
   }

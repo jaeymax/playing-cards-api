@@ -27,6 +27,7 @@ import payoutRoutes from "./routes/payout";
 import webhookRoutes from "./routes/webhook";
 import challengeRoutes from "./routes/challenges";
 import presenceRoutes from "./routes/presence";
+import achievementRoutes from "./routes/achievements";
 import Matchmaker from "./services/matchmaking";
 import { initializeSocketHandler } from "./socketHandler";
 import Redis from "ioredis";
@@ -53,6 +54,7 @@ import {
 import { connectionsKey } from "./services/presenceService";
 import { assert } from "console";
 import { ChallengeService } from "./services/challengeService";
+
 //import admin from "firebase-admin"
 
 const cron = require("node-cron");
@@ -467,6 +469,7 @@ app.use("/api/payout-method", payoutRoutes);
 app.use("/api/challenges", challengeRoutes);
 app.use("/api/presence", presenceRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/achievements", achievementRoutes);
 //app.use(notFoundMiddleware);
 
 app.post(

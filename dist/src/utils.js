@@ -12,12 +12,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateRivalH2H = exports.createChallengeGame = exports.getPlayerProfile = exports.createEmitToUser = exports.createMatchmakerMatch = exports.getGamesByCodes = exports.markTournamentAsEndedAndCompleted = exports.getMatchLoser = exports.isTournamentMatch = exports.updateGamePlayersScores = exports.getMatchWinner = exports.updateGamesPlayedForGamePlayers = exports.markGameAsEndedAndForfeited = exports.markGameAsEndedAndCompleted = exports.updateLoserWinningStreak = exports.updateWinnerWonCount = void 0;
+exports.checkForEndOfMatchAchievements = exports.getAchievementByCode = exports.createUserAchievement = exports.checkForEndOfHandAchievements = exports.updateRivalH2H = exports.createChallengeGame = exports.getPlayerProfile = exports.createEmitToUser = exports.createMatchmakerMatch = exports.getGamesByCodes = exports.markTournamentAsEndedAndCompleted = exports.getMatchLoser = exports.isTournamentMatch = exports.updateGamePlayersScores = exports.getMatchWinner = exports.updateGamesPlayedForGamePlayers = exports.markGameAsEndedAndForfeited = exports.markGameAsEndedAndCompleted = exports.updateLoserWinningStreak = exports.updateWinnerWonCount = void 0;
 const _1 = require(".");
 const db_1 = __importDefault(require("./config/db"));
 const tournament_1 = require("./utils/tournament");
 const presenceService_1 = require("./services/presenceService");
 const gameFunctions_1 = require("./utils/gameFunctions");
+const notification_1 = require("./services/notification");
 const updateWinnerWonCount = (winnerId) => __awaiter(void 0, void 0, void 0, function* () {
     yield (0, db_1.default) `
       UPDATE users
@@ -150,7 +151,7 @@ const getGamesByCodes = (codes) => __awaiter(void 0, void 0, void 0, function* (
 });
 exports.getGamesByCodes = getGamesByCodes;
 const createMatchmakerMatch = (user1, user2) => __awaiter(void 0, void 0, void 0, function* () {
-    const game = yield (0, tournament_1.createTwoPlayerMatch)(user1, 'in_progress');
+    const game = yield (0, tournament_1.createTwoPlayerMatch)(user1, "in_progress");
     const { gameplayer1, gameplayer2 } = yield (0, tournament_1.createTwoPlayerMatchGamePlayers)(game.id, user1, user2);
     const gameCards = yield (0, tournament_1.createGameCardsForMatch)(game.id, gameplayer1.id);
     const newGame = Object.assign(Object.assign({}, game), { players: [gameplayer1, gameplayer2], cards: gameCards });
@@ -158,7 +159,7 @@ const createMatchmakerMatch = (user1, user2) => __awaiter(void 0, void 0, void 0
 });
 exports.createMatchmakerMatch = createMatchmakerMatch;
 const createChallengeGame = (user1Id, user2Id) => __awaiter(void 0, void 0, void 0, function* () {
-    const game = yield (0, tournament_1.createTwoPlayerMatch)(user1Id, 'in_progress');
+    const game = yield (0, tournament_1.createTwoPlayerMatch)(user1Id, "in_progress");
     const { gameplayer1, gameplayer2 } = yield (0, tournament_1.createTwoPlayerMatchGamePlayers)(game.id, user1Id, user2Id);
     const gameCards = yield (0, tournament_1.createGameCardsForMatch)(game.id, gameplayer1.id);
     const newGame = Object.assign(Object.assign({}, game), { players: [gameplayer1, gameplayer2], cards: gameCards });
@@ -243,3 +244,212 @@ const updateRivalH2H = (winnerId, loserId) => __awaiter(void 0, void 0, void 0, 
     }
 });
 exports.updateRivalH2H = updateRivalH2H;
+const checkForEndOfHandAchievements = (game, winner_id, winning_card_rank, points) => __awaiter(void 0, void 0, void 0, function* () {
+    if (points === 4) {
+        const achievement = yield getAchievementByCode("DOUBLE_SEVEN");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+    if (points === 5) {
+        const achievement = yield getAchievementByCode("SEVEN_AND_SIX");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        console.log("SEVEN_AND_SIX achievement result:", result);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+    if (points === 6) {
+        if (winning_card_rank === "6") {
+            // Handle the achievement for winning with a double 6
+            const achievement = yield getAchievementByCode("DOUBLE_SIX");
+            const result = yield createUserAchievement(winner_id, achievement.id);
+            if (result.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+            }
+        }
+        if (winning_card_rank === "7") {
+            // Handle the achievement for winning with a triple 7
+            const achievement = yield getAchievementByCode("TRIPLE_SEVEN");
+            const result = yield createUserAchievement(winner_id, achievement.id);
+            if (result.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+            }
+        }
+    }
+    if (points === 7) {
+        // Handle the achievement for scoring 7 points in a hand
+        const achievement = yield getAchievementByCode("SEVEN_POINT_COMBO");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+    if (points === 8) {
+        // Handle the achievement for scoring 8 points in a hand
+        const achievement = yield getAchievementByCode("EIGHT_POINT_COMBO");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+    if (points === 9) {
+        // Handle the achievement for scoring 9 points in a hand
+        const achievement = yield getAchievementByCode("TRIPLE_SIX");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+});
+exports.checkForEndOfHandAchievements = checkForEndOfHandAchievements;
+const checkForEndOfMatchAchievements = (game, winner_id, winner_score, win_points) => __awaiter(void 0, void 0, void 0, function* () {
+    if (winner_score === win_points) {
+        // Handle the achievement for winning with a perfect score
+        const achievement = yield getAchievementByCode("PERFECT_FINISH");
+        const result = yield createUserAchievement(winner_id, achievement.id);
+        if (result.isNewlyCompleted) {
+            // create a notification for the user about the achievement
+            yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+        }
+    }
+    if (game.player_count === 2) {
+        const loser = getMatchLoser(game);
+        const winner = getMatchWinner(game);
+        if (loser && loser.score === 0) {
+            // Handle the achievement for winning against a player who scored 0 points
+            const achievement = yield getAchievementByCode("CLEAN_SHEET");
+            const result = yield createUserAchievement(winner_id, achievement.id);
+            if (result.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+            }
+            const achievement5 = yield getAchievementByCode("FLAWLESS_VICTORY");
+            const resultachievment5 = yield createUserAchievement(winner_id, achievement5.id);
+            if (resultachievment5.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement5.name}`, 'achievement');
+            }
+            // Handle the achievement for winning 10 clean sheets
+            const achievement25 = yield getAchievementByCode("UNTOUCHABLE");
+            const resultachievement25 = yield createUserAchievement(winner_id, achievement25.id);
+            if (resultachievement25.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement25.name}`, 'achievement');
+            }
+        }
+        if (winner && loser && (winner === null || winner === void 0 ? void 0 : winner.score) - (loser === null || loser === void 0 ? void 0 : loser.score) > 10) {
+            // Handle the achievement for winning with a score difference of more than 10 points
+            const achievement = yield getAchievementByCode("NO_MERCY");
+            const result = yield createUserAchievement(winner_id, achievement.id);
+            if (result.isNewlyCompleted) {
+                // create a notification for the user about the achievement
+                yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+            }
+        }
+    }
+});
+exports.checkForEndOfMatchAchievements = checkForEndOfMatchAchievements;
+const getAchievementByCode = (achievementCode) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const result = yield (0, db_1.default) `
+      SELECT *
+      FROM achievements
+      WHERE code = ${achievementCode}
+    `;
+        if (result.length === 0) {
+            throw new Error(`Achievement with code ${achievementCode} not found`);
+        }
+        console.log("Fetched achievement by code:", result[0]);
+        return result[0];
+    }
+    catch (error) {
+        console.error("Error fetching achievement by code:", error);
+        throw error;
+    }
+});
+exports.getAchievementByCode = getAchievementByCode;
+const createUserAchievement = (userId, achievementId) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const [achievement] = yield (0, db_1.default) `
+      SELECT *
+      FROM achievements
+      WHERE id = ${achievementId}
+    `;
+        if (!achievement) {
+            throw new Error(`Achievement with id ${achievementId} not found`);
+        }
+        const existingAchievement = yield (0, db_1.default) `
+      SELECT *
+      FROM user_achievements
+      WHERE user_id = ${userId}
+        AND achievement_id = ${achievementId}
+    `;
+        const existing = existingAchievement[0];
+        // Determine the required target.
+        const target = Number(achievement.target_value);
+        // Existing achievement record
+        if (existing) {
+            // Already unlocked: do not increment again.
+            if (existing.unlocked_at) {
+                return {
+                    status: "already_completed",
+                    achievement: existing,
+                    isNewlyCompleted: false,
+                };
+            }
+            const updatedValue = Number(existing.current_value) + 1;
+            const isCompleted = target > 0 && updatedValue >= target;
+            const [updatedAchievement] = yield (0, db_1.default) `
+        UPDATE user_achievements
+        SET
+          current_value = ${updatedValue},
+          unlocked_at = ${isCompleted ? new Date().toISOString() : null}
+        WHERE user_id = ${userId}
+          AND achievement_id = ${achievementId}
+        RETURNING *
+      `;
+            return {
+                status: isCompleted ? "completed" : "progress_updated",
+                achievement: updatedAchievement,
+                isNewlyCompleted: isCompleted,
+            };
+        }
+        // First progress record
+        const initialValue = 1;
+        const isCompleted = target > 0 && initialValue >= target;
+        const [newAchievement] = yield (0, db_1.default) `
+      INSERT INTO user_achievements (
+        user_id,
+        achievement_id,
+        current_value,
+        unlocked_at
+      )
+      VALUES (
+        ${userId},
+        ${achievementId},
+        ${initialValue},
+        ${isCompleted ? new Date().toISOString() : null}
+      )
+      RETURNING *
+    `;
+        return {
+            status: isCompleted ? "completed" : "created",
+            achievement: newAchievement,
+            isNewlyCompleted: isCompleted,
+        };
+    }
+    catch (error) {
+        console.error("Error creating user achievement:", error);
+        throw error;
+    }
+});
+exports.createUserAchievement = createUserAchievement;

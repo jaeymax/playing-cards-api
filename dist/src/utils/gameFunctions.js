@@ -23,6 +23,7 @@ const rating_1 = require("./rating");
 const tournament_1 = require("./tournament");
 const utils_1 = require("../utils");
 const cashChallengeSettlerService_1 = require("../services/cashChallengeSettlerService");
+const notification_1 = require("../services/notification");
 const getDealingSequence = (game) => {
     var _a;
     const dealingSequence = [];
@@ -232,10 +233,10 @@ const endGame = (game) => __awaiter(void 0, void 0, void 0, function* () {
         game_code: game.code,
         num_players: game.players.length,
     });
-    if (winning_card.card.rank == "6" || winning_card.card.rank == "7") {
-        points = calculateSpecialPoints(game.completed_tricks, game.completed_tricks.length - 1, "", game.completed_tricks.length - 1);
-    }
     const winner = (0, utils_1.getMatchWinner)(game);
+    if (winning_card.card.rank == "6" || winning_card.card.rank == "7") {
+        points = yield calculateSpecialPoints(game.completed_tricks, game.completed_tricks.length - 1, "", game.completed_tricks.length - 1, winner.user.id);
+    }
     let loser = null;
     if (game.player_count == 2) {
         loser = (0, utils_1.getMatchLoser)(game);
@@ -243,6 +244,7 @@ const endGame = (game) => __awaiter(void 0, void 0, void 0, function* () {
     winner.score += points;
     const tournament = yield (0, utils_1.isTournamentMatch)(game.id);
     yield (0, utils_1.updateGamePlayersScores)(game);
+    yield (0, utils_1.checkForEndOfHandAchievements)(game, winner.user.id, winning_card.card.rank, points);
     if (winner.score >= game.win_points) {
         game.status = "completed";
         game.ended_at = Date.now();
@@ -313,6 +315,7 @@ const endGame = (game) => __awaiter(void 0, void 0, void 0, function* () {
                 yield (0, tournament_1.advanceSwissTournamentToNextRound)(tournament.id, tournament.current_round_number, index_2.serverSocket);
             }
         }
+        yield (0, utils_1.checkForEndOfMatchAchievements)(game, winner.user.id, winner.score, game.win_points);
     }
     else {
         yield saveGame(game.code, game);
@@ -385,7 +388,7 @@ const getRank = (card) => {
 const getCardValue = (card) => {
     return card.card.value;
 };
-const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, last_trick_index) => {
+const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, last_trick_index, winner_id) => __awaiter(void 0, void 0, void 0, function* () {
     if (trick_number <= 0)
         return 0;
     const trick = completed_tricks[trick_number];
@@ -397,7 +400,7 @@ const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, 
     }
     if (winning_card_rank == "6") {
         return (3 +
-            calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index));
+            (yield calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index, winner_id)));
     }
     if (winning_card_rank == "7") {
         // check if the 7 was used to counter a six
@@ -412,12 +415,20 @@ const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, 
             if (indexOfSeven < indexOfSix) {
                 //console.log("the seven was played before the six");
                 return (2 +
-                    calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index));
+                    (yield calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index, winner_id)));
             }
             else {
-                //  console.log("7 was used to counter a six");
-                if (trick_number == last_trick_index)
+                console.log("7 was used to counter a six");
+                if (trick_number == last_trick_index) {
+                    const achievement = yield (0, utils_1.getAchievementByCode)("SEVEN_OVER_SIX");
+                    // we award sever_over_six achievement here
+                    const result = yield (0, utils_1.createUserAchievement)(winner_id, achievement.id);
+                    if (result.isNewlyCompleted) {
+                        // create a notification for the user about the achievement
+                        (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+                    }
                     return 1;
+                }
                 return 0;
             }
         }
@@ -425,10 +436,10 @@ const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, 
         // if its the last trick card score only one point and return
         //  else it doesn't score so return zero
         return (2 +
-            calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index));
+            (yield calculateSpecialPoints(completed_tricks, trick_number - 1, winning_card_suit, last_trick_index, winner_id)));
     }
     return 0;
-};
+});
 const getSingleEliminationTournamentLobbyData = (tournamentId) => __awaiter(void 0, void 0, void 0, function* () {
     // Fetch tournament details
     const tournament = yield (0, db_1.default) `

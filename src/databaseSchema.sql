@@ -192,21 +192,19 @@ EXECUTE FUNCTION update_friendships_updated_at();
 CREATE TABLE notifications (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, -- User receiving the notification
-  type VARCHAR(50) CHECK (type IN ('friend', 'challenge', 'reward', 'tournament', 'system', 'game')) NOT NULL,
+  type VARCHAR(50) CHECK (type IN ('friend', 'achievement', 'challenge', 'reward', 'tournament', 'system', 'game')) NOT NULL,
   message TEXT NOT NULL, -- The notification content
   title VARCHAR(100) NOT NULL,
   is_read BOOLEAN DEFAULT FALSE, -- Whether the user has seen it
     -- The user who caused the notification
     -- e.g. Kwame when Kwame sends you a friend request
   actor_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL,
-
     -- ID of the related object
     -- e.g. friendship.id, challenge.id, tournament.id, game.id
   reference_id INTEGER DEFAULT NULL,
   
       -- Exact time it was read
   read_at TIMESTAMP DEFAULT NULL,
-
 
   action TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
@@ -539,7 +537,7 @@ CREATE TABLE achievements (
 
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
-
+    sort_order INTEGER NOT NULL DEFAULT 0,
     repeatable BOOLEAN NOT NULL DEFAULT FALSE,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
