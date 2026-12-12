@@ -61,6 +61,7 @@ const utils_1 = require("./utils");
 const presenceService_1 = require("./services/presenceService");
 const console_1 = require("console");
 const challengeService_1 = require("./services/challengeService");
+const tournament_2 = require("./utils/tournament");
 //import admin from "firebase-admin"
 const cron = require("node-cron");
 const admin = require("firebase-admin");
@@ -395,6 +396,62 @@ exports.app.post("/api/test-sms", (0, express_async_handler_1.default)((req, res
     const { phone } = req.body;
     yield (0, smsService_1.sendSMS)(phone, "Test SMS from SparPlay 🔥");
     res.json({ success: true });
+})));
+exports.app.get('/api/update-podium-finishes', (0, express_async_handler_1.default)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        // fetch all tournaments that have ended
+        const tournaments = yield (0, db_1.default) `
+      SELECT id, format, status, winner_id FROM tournaments WHERE end_date < NOW()
+    `;
+        for (const tournament of tournaments) {
+            const tournamentId = tournament.id;
+            console.log(`Updating podium finishes for tournament ${tournamentId}`);
+            let winners = [];
+            if (tournament.format == 'Single Elimination') {
+                winners = yield (0, tournament_2.getSingleEliminationTournamentWinners)(tournamentId);
+            }
+            else if (tournament.format == 'Swiss') {
+                winners = yield (0, tournament_2.getSwissTournamentWinners)(tournamentId);
+            }
+            // iterate over top three winners
+            for (let winner of winners) {
+                console.log('winner', winner);
+                yield (0, db_1.default) `update users set podium_finishes = podium_finishes + 1 where id = ${winner.id}`;
+            }
+        }
+        // fetch the top 3 players for this tournament
+        res.json({ success: true, message: 'Podium finishes updated successfully.' });
+    }
+    catch (error) {
+        console.error('Error updating podium finishes:', error);
+        res.status(500).json({ success: false, message: 'Failed to update podium finishes.' });
+    }
+})));
+exports.app.get('/api/update-last-tournament-attended', (0, express_async_handler_1.default)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        // fetch all users  // fetch all tournaments that have ended
+        const tournaments = yield (0, db_1.default) `
+      SELECT id, format, status, winner_id, end_date FROM tournaments WHERE end_date < NOW()
+    `;
+        for (const tournament of tournaments) {
+            const tournamentId = tournament.id;
+            console.log(`Updating last tournament attended for tournament ${tournamentId}`);
+            // fetch all participants for this tournament
+            const tournamentParticipants = yield (0, db_1.default) `
+        SELECT user_id FROM tournament_participants WHERE tournament_id = ${tournamentId}
+      `;
+            console.log('tournamentParticipants', tournamentParticipants);
+            for (const participant of tournamentParticipants) {
+                yield (0, db_1.default) `update users set last_tournament_at = ${tournament.end_date} where id = ${participant.user_id}`;
+            }
+        }
+        //console.log('participants', participants)
+        res.json({ success: true, message: 'Last tournament attended updated successfully.' });
+    }
+    catch (error) {
+        console.error('Error updating last tournament attended:', error);
+        res.status(500).json({ success: false, message: 'Failed to update last tournament attended.' });
+    }
 })));
 exports.app.get("/api/rebuild-rating-history", (0, express_async_handler_1.default)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     yield rebuildRatingHistory(db_1.default);

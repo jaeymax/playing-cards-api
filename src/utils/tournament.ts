@@ -1438,7 +1438,7 @@ Our team will contact you and credit your reward within 15 minutes. Congratulati
       // update tournaments played for each participant
       await sql`
         UPDATE users
-        SET tournaments_played = tournaments_played + 1
+        SET tournaments_played = tournaments_played + 1, last_tournament_at = NOW()
         WHERE id = ${participant.id}
       `;
 
@@ -1447,6 +1447,27 @@ Our team will contact you and credit your reward within 15 minutes. Congratulati
         await sql`
           UPDATE users
           SET tournaments_won = tournaments_won + 1
+          WHERE id = ${participant.id}
+        `;
+      }
+
+      // update podium finishes for the top 3 winners
+      if (participant.id === firstPlace.id) {
+        await sql`
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
+          WHERE id = ${participant.id}
+        `;
+      } else if (participant.id === secondPlace.id) {
+        await sql`
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
+          WHERE id = ${participant.id}
+        `;
+      } else if (participant.id === thirdPlace.id) {
+        await sql`
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
           WHERE id = ${participant.id}
         `;
       }
@@ -1691,4 +1712,6 @@ export {
   getSwissTournamentStandings,
   getSwissTournamentLobbyData,
   getSwissTournamentResultsForRound,
+  getSwissTournamentWinners,
+  getSingleEliminationTournamentWinners
 };

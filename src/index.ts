@@ -54,6 +54,7 @@ import {
 import { connectionsKey } from "./services/presenceService";
 import { assert } from "console";
 import { ChallengeService } from "./services/challengeService";
+import { getSingleEliminationTournamentWinners, getSwissTournamentFinalStandings, getSwissTournamentWinners } from "./utils/tournament";
 
 //import admin from "firebase-admin"
 
@@ -482,6 +483,72 @@ app.post(
     res.json({ success: true });
   }),
 );
+
+app.get('/api/update-podium-finishes', expressAsyncHandler(async (req, res) => {
+  try {
+    // fetch all tournaments that have ended
+    const tournaments = await sql`
+      SELECT id, format, status, winner_id FROM tournaments WHERE end_date < NOW()
+    `;
+
+    for (const tournament of tournaments) {
+      const tournamentId = tournament.id;
+      console.log(`Updating podium finishes for tournament ${tournamentId}`);
+      let winners:any = []
+      if(tournament.format == 'Single Elimination'){
+         winners = await getSingleEliminationTournamentWinners(tournamentId)
+      }
+      else if(tournament.format == 'Swiss'){
+         winners = await getSwissTournamentWinners(tournamentId)
+      }
+
+      // iterate over top three winners
+      for(let winner of winners){
+        console.log('winner', winner)
+        await sql`update users set podium_finishes = podium_finishes + 1 where id = ${winner.id}`
+      }
+    }
+      // fetch the top 3 players for this tournament
+    res.json({ success: true, message: 'Podium finishes updated successfully.' });
+  } catch (error) {
+    console.error('Error updating podium finishes:', error);
+    res.status(500).json({ success: false, message: 'Failed to update podium finishes.' });
+  }
+}));
+
+app.get('/api/update-last-tournament-attended', expressAsyncHandler(async (req, res) => {
+  try {
+    // fetch all users  // fetch all tournaments that have ended
+    const tournaments = await sql`
+      SELECT id, format, status, winner_id, end_date FROM tournaments WHERE end_date < NOW()
+    `;
+
+    for (const tournament of tournaments) {
+      const tournamentId = tournament.id;
+      console.log(`Updating last tournament attended for tournament ${tournamentId}`);
+      
+      // fetch all participants for this tournament
+      const tournamentParticipants = await sql`
+        SELECT user_id FROM tournament_participants WHERE tournament_id = ${tournamentId}
+      `;
+
+      console.log('tournamentParticipants', tournamentParticipants)
+
+      for(const participant of tournamentParticipants){
+        await sql`update users set last_tournament_at = ${tournament.end_date} where id = ${participant.user_id}`
+      }
+
+    }
+    
+    //console.log('participants', participants)
+   
+    res.json({ success: true, message: 'Last tournament attended updated successfully.' });
+  } catch (error) {
+    console.error('Error updating last tournament attended:', error);
+    res.status(500).json({ success: false, message: 'Failed to update last tournament attended.' });
+  }
+}));
+
 
 app.get(
   "/api/rebuild-rating-history",

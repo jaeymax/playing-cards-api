@@ -88,12 +88,13 @@ const getUserProfileByUsername = asyncHandler(async (req: Request, res: Response
         u.location,
         u.created_at,
         u.updated_at,
+        u.username_changed_at,
         r.global_rank
       FROM users u
       LEFT JOIN RankedUsers r ON u.id = r.id
       WHERE u.is_bot = false
     )
-    SELECT id, username, email, phone, country_code, is_guest, is_rated, peak_rating, max_winning_streak, notification_enabled, podium_finishes, current_winning_streak, gold_medals, silver_medals, bronze_medals, tournaments_played, tournaments_won, image_url, games_played, games_won, rating, location, created_at, updated_at, global_rank, last_active, online_status
+    SELECT id, username, email, phone, country_code, username_changed_at, is_guest, is_rated, peak_rating, max_winning_streak, notification_enabled, podium_finishes, current_winning_streak, gold_medals, silver_medals, bronze_medals, tournaments_played, tournaments_won, image_url, games_played, games_won, rating, location, created_at, updated_at, global_rank, last_active, online_status
     FROM UserProfile
     WHERE username = ${username}
   `;
@@ -169,13 +170,14 @@ const getUserProfile = asyncHandler(async (req: AuthRequest, res: Response) => {
         u.location,
         u.created_at,
         u.updated_at,
+        u.username_changed_at,
         r.global_rank
       FROM users u
       LEFT JOIN RankedUsers r ON u.id = r.id
       LEFT JOIN wallets w ON u.id = w.user_id
       WHERE u.is_bot = false
     )
-    SELECT id, balance, username, email, phone, country_code, is_guest, is_rated, peak_rating, max_winning_streak, notification_enabled, podium_finishes, current_winning_streak, gold_medals, silver_medals, bronze_medals, tournaments_played, tournaments_won, image_url, games_played, games_won, rating, location, created_at, updated_at, global_rank, last_active, online_status
+    SELECT id, balance, username, email, phone, country_code, username_changed_at, is_guest, is_rated, peak_rating, max_winning_streak, notification_enabled, podium_finishes, current_winning_streak, gold_medals, silver_medals, bronze_medals, tournaments_played, tournaments_won, image_url, games_played, games_won, rating, location, created_at, updated_at, global_rank, last_active, online_status
     FROM UserProfile
     WHERE id = ${userId}
   `;
@@ -193,6 +195,46 @@ const getUserProfile = asyncHandler(async (req: AuthRequest, res: Response) => {
     });
 });
 
+// const updateUserProfile = asyncHandler(
+//   async (req: AuthRequest, res: Response) => {
+//     const userId = req.user?.userId;
+
+//     if (!userId) {
+//       res.status(401);
+//       throw new Error("Not authorized");
+//     }
+
+//     const { phone, country } = req.body;
+
+//     if (!phone && !country) {
+//       res.status(400);
+//       throw new Error(
+//         "At least one field (phone or country) must be provided",
+//       );
+//     }
+
+//     const user = await sql`
+//       UPDATE users
+//       SET 
+//         phone = COALESCE(${phone}, phone),
+//         country_code = COALESCE(${country}, country_code),
+//         updated_at = NOW()
+//       WHERE id = ${userId}
+//       RETURNING id, username, email, phone, country_code, is_guest, image_url, games_played, games_won, rating, location, created_at, updated_at
+//     `;
+
+//     if (user.length === 0) {
+//       res.status(404);
+//       throw new Error("User not found");
+//     }
+
+//     console.log('profile updated successfully for user ID:', userId);
+
+//     res.status(200).json(user[0]);
+//   },
+// );
+
+
 const updateUserProfile = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const userId = req.user?.userId;
@@ -202,35 +244,128 @@ const updateUserProfile = asyncHandler(
       throw new Error("Not authorized");
     }
 
-    const { phone, country } = req.body;
+    const { username, phone, country } = req.body;
+    console.log("Received update request for user ID:", userId, "with data:", { username, phone, country });
 
-    if (!phone && !country) {
+    if (
+      username === undefined &&
+      phone === undefined &&
+      country === undefined
+    ) {
       res.status(400);
-      throw new Error(
-        "At least one field (phone or country) must be provided",
-      );
+      throw new Error("At least one field must be provided");
     }
 
-    const user = await sql`
-      UPDATE users
-      SET 
-        phone = COALESCE(${phone}, phone),
-        country_code = COALESCE(${country}, country_code),
-        updated_at = NOW()
+    // Validate username if supplied
+    if (username !== undefined) {
+      if (typeof username !== "string") {
+        res.status(400);
+        throw new Error("Invalid username");
+      }
+
+      const trimmedUsername = username.trim();
+
+      if (trimmedUsername.length < 3 || trimmedUsername.length > 16) {
+        res.status(400);
+        throw new Error("Username must be between 3 and 16 characters");
+      }
+
+      if (!/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+        res.status(400);
+        throw new Error(
+          "Username can only contain letters, numbers and underscores"
+        );
+      }
+    }
+
+    // Get current user information
+    const existingUser = await sql`
+      SELECT id, username, username_changed_at
+      FROM users
       WHERE id = ${userId}
-      RETURNING id, username, email, phone, country_code, is_guest, image_url, games_played, games_won, rating, location, created_at, updated_at
+      LIMIT 1
     `;
 
-    if (user.length === 0) {
+    if (existingUser.length === 0) {
       res.status(404);
       throw new Error("User not found");
     }
 
-    console.log('profile updated successfully for user ID:', userId);
+    const currentUser = existingUser[0];
+
+    const newUsername =
+      username !== undefined ? username.trim() : currentUser.username;
+
+    const usernameChanged = newUsername !== currentUser.username;
+
+    // Check username cooldown only when username is actually changing
+    if (usernameChanged) {
+      if (currentUser.username_changed_at) {
+        const nextChangeDate = new Date(
+          currentUser.username_changed_at
+        );
+
+        nextChangeDate.setDate(nextChangeDate.getDate() + 30);
+
+        if (new Date() < nextChangeDate) {
+          res.status(429);
+          throw new Error(
+            `You can change your username again on ${nextChangeDate.toLocaleDateString()}.`
+          );
+        }
+      }
+
+      // Check username availability
+      const existingUsername = await sql`
+        SELECT id
+        FROM users
+        WHERE LOWER(username) = LOWER(${newUsername})
+        AND id != ${userId}
+        LIMIT 1
+      `;
+
+      if (existingUsername.length > 0) {
+        res.status(409);
+        throw new Error("This username is already taken");
+      }
+    }
+
+    const user = await sql`
+      UPDATE users
+      SET
+        username = ${newUsername},
+        phone = COALESCE(${phone ?? null}, phone),
+        country_code = COALESCE(${country ?? null}, country_code),
+        username_changed_at = CASE
+          WHEN ${usernameChanged} THEN NOW()
+          ELSE username_changed_at
+        END,
+        updated_at = NOW()
+      WHERE id = ${userId}
+      RETURNING
+        id,
+        username,
+        username_changed_at,
+        email,
+        phone,
+        country_code,
+        is_guest,
+        image_url,
+        games_played,
+        games_won,
+        rating,
+        location,
+        created_at,
+        updated_at
+    `;
+
+    console.log("Profile updated successfully for user ID:", userId);
 
     res.status(200).json(user[0]);
-  },
+  }
 );
+
+
 
 const getUsers = asyncHandler(async (req: Request, res: Response) => {
   const page = parseInt(req.query.page as string) || 1;
@@ -266,4 +401,56 @@ const getUsers = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
-export { getUserProfile, getUserProfileByUsername, updateUserProfile, getUsers };
+
+const checkUsernameAvailability = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      res.status(401);
+      throw new Error("Not authorized");
+    }
+
+    const username = req.query.username;
+
+    if (typeof username !== "string") {
+      res.status(400);
+      throw new Error("Username is required");
+    }
+
+    const trimmedUsername = username.trim();
+
+    // Validate username
+    if (
+      trimmedUsername.length < 3 ||
+      trimmedUsername.length > 16
+    ) {
+      res.status(400);
+      throw new Error(
+        "Username must be between 3 and 16 characters"
+      );
+    }
+
+    if (!/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+      res.status(400);
+      throw new Error(
+        "Username can only contain letters, numbers and underscores"
+      );
+    }
+
+    const existingUsername = await sql`
+      SELECT id
+      FROM users
+      WHERE LOWER(username) = LOWER(${trimmedUsername})
+      AND id != ${userId}
+      LIMIT 1
+    `;
+
+    res.status(200).json({
+      available: existingUsername.length === 0,
+    });
+  }
+);
+
+
+export { getUserProfile, getUserProfileByUsername, updateUserProfile, getUsers, checkUsernameAvailability };

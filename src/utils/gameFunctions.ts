@@ -331,6 +331,8 @@ const endGame = async (game: any) => {
   const tournament = await isTournamentMatch(game.id);
   await updateGamePlayersScores(game);
 
+  
+
   await checkForEndOfHandAchievements(game, winner.user.id, winning_card.card.rank, points);
 
   if (winner.score >= game.win_points) {
@@ -610,7 +612,7 @@ const calculateSpecialPoints = async (
         const result = await createUserAchievement(winner_id, achievement.id);
         if(result.isNewlyCompleted) {
             // create a notification for the user about the achievement
-            createNotification(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+            await createNotification(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
         }
           return 1;
         }

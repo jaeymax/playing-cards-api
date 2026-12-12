@@ -14,6 +14,7 @@ const getTopPlayers = asyncHandler(async (req: Request, res: Response) => {
           WHERE is_guest = false 
           AND is_bot = false 
           AND is_rated = true
+          AND last_tournament_at >= NOW() - INTERVAL '30 days'
           ORDER BY rating DESC
           LIMIT 5
       `;
@@ -43,6 +44,7 @@ const getLeaderboard = asyncHandler(async (req: Request, res: Response) => {
         WHERE is_guest = false 
         AND is_bot = false 
         AND is_rated = true
+        AND last_tournament_at >= NOW() - INTERVAL '30 days'
         ORDER BY rating DESC
     `;
 

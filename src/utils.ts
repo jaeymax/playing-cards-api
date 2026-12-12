@@ -419,7 +419,7 @@ const checkForEndOfMatchAchievements = async (
         await createNotification(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement25.name}`, 'achievement');
       }
     }
-    if (winner && loser && winner?.score - loser?.score > 10) {
+    if ((winner && loser) && (winner?.score - loser?.score) > 10) {
       // Handle the achievement for winning with a score difference of more than 10 points
       const achievement = await getAchievementByCode("NO_MERCY");
       const result = await createUserAchievement(winner_id, achievement.id);

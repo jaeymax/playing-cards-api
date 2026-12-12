@@ -28,6 +28,7 @@ CREATE TABLE users (
   games_played INTEGER DEFAULT 0,
   games_won INTEGER DEFAULT 0,
   last_active TIMESTAMP DEFAULT NOW(),
+  last_tournament_at TIMESTAMP DEFAULT NULL,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );

@@ -346,7 +346,7 @@ const checkForEndOfMatchAchievements = (game, winner_id, winner_score, win_point
                 yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement25.name}`, 'achievement');
             }
         }
-        if (winner && loser && (winner === null || winner === void 0 ? void 0 : winner.score) - (loser === null || loser === void 0 ? void 0 : loser.score) > 10) {
+        if ((winner && loser) && ((winner === null || winner === void 0 ? void 0 : winner.score) - (loser === null || loser === void 0 ? void 0 : loser.score)) > 10) {
             // Handle the achievement for winning with a score difference of more than 10 points
             const achievement = yield getAchievementByCode("NO_MERCY");
             const result = yield createUserAchievement(winner_id, achievement.id);

@@ -10,6 +10,7 @@ const router = (0, express_1.Router)();
 // Protected route for getting own profile - should come first
 router.get("/me", authMiddleware_1.default, users_1.getUserProfile);
 router.get('/', users_1.getUsers);
+router.get("/check-username", authMiddleware_1.default, users_1.checkUsernameAvailability);
 // Generic routes for any user ID - should come after specific routes
 router.get("/:username", users_1.getUserProfileByUsername);
 router.patch("/:id", authMiddleware_1.default, users_1.updateUserProfile);

@@ -26,6 +26,7 @@ const getTopPlayers = (0, express_async_handler_1.default)((req, res) => __await
           WHERE is_guest = false 
           AND is_bot = false 
           AND is_rated = true
+          AND last_tournament_at >= NOW() - INTERVAL '30 days'
           ORDER BY rating DESC
           LIMIT 5
       `;
@@ -50,6 +51,7 @@ const getLeaderboard = (0, express_async_handler_1.default)((req, res) => __awai
         WHERE is_guest = false 
         AND is_bot = false 
         AND is_rated = true
+        AND last_tournament_at >= NOW() - INTERVAL '30 days'
         ORDER BY rating DESC
     `;
     // enrich the leaderboard data with player_rank and rank_color data

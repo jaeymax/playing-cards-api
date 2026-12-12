@@ -425,7 +425,7 @@ const calculateSpecialPoints = (completed_tricks, trick_number, next_card_suit, 
                     const result = yield (0, utils_1.createUserAchievement)(winner_id, achievement.id);
                     if (result.isNewlyCompleted) {
                         // create a notification for the user about the achievement
-                        (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
+                        yield (0, notification_1.createNotification)(winner_id, 'achievement', 'Achievement Unlocked', `Congratulations! You unlocked ${achievement.name}`, 'achievement');
                     }
                     return 1;
                 }

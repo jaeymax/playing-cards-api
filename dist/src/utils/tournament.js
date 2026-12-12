@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getSwissTournamentResultsForRound = exports.getSwissTournamentLobbyData = exports.getSwissTournamentStandings = exports.getSingleEliminationTournamentStandings = exports.getSwissTournamentFinalStandings = exports.advanceSwissTournamentToNextRound = exports.getSingleEliminationTournamentMatches = exports.getSingleElimationTournamentOngoingMatches = exports.getSingleEliminationTournamentWinner = exports.advanceSingleEliminationTournamentToNextRound = exports.updateSwissMatchResults = exports.updateSingleEliminationMatchResults = exports.createTwoPlayerMatchGamePlayers = exports.createMatchGamePlayer = exports.createByeMatch = exports.createTwoPlayerMatch = exports.createSingleEliminationMatch = exports.createSingleEliminationByeMatch = exports.getSingleEliminationTournamentParticipants = exports.getSingleEliminationTournamentParticipantsByStatus = exports.createGameCardsForMatch = exports.createSingleEliminationRound = exports.createNextSingleEliminationRoundMatches = void 0;
+exports.getSingleEliminationTournamentWinners = exports.getSwissTournamentWinners = exports.getSwissTournamentResultsForRound = exports.getSwissTournamentLobbyData = exports.getSwissTournamentStandings = exports.getSingleEliminationTournamentStandings = exports.getSwissTournamentFinalStandings = exports.advanceSwissTournamentToNextRound = exports.getSingleEliminationTournamentMatches = exports.getSingleElimationTournamentOngoingMatches = exports.getSingleEliminationTournamentWinner = exports.advanceSingleEliminationTournamentToNextRound = exports.updateSwissMatchResults = exports.updateSingleEliminationMatchResults = exports.createTwoPlayerMatchGamePlayers = exports.createMatchGamePlayer = exports.createByeMatch = exports.createTwoPlayerMatch = exports.createSingleEliminationMatch = exports.createSingleEliminationByeMatch = exports.getSingleEliminationTournamentParticipants = exports.getSingleEliminationTournamentParticipantsByStatus = exports.createGameCardsForMatch = exports.createSingleEliminationRound = exports.createNextSingleEliminationRoundMatches = void 0;
 const console_1 = require("console");
 const __1 = require("..");
 const db_1 = __importDefault(require("../config/db")); // Ensure sql is properly typed in the db configuration file
@@ -976,7 +976,7 @@ Our team will contact you and credit your reward within 15 minutes. Congratulati
             // update tournaments played for each participant
             yield (0, db_1.default) `
         UPDATE users
-        SET tournaments_played = tournaments_played + 1
+        SET tournaments_played = tournaments_played + 1, last_tournament_at = NOW()
         WHERE id = ${participant.id}
       `;
             // update tournaments won for the winner
@@ -984,6 +984,28 @@ Our team will contact you and credit your reward within 15 minutes. Congratulati
                 yield (0, db_1.default) `
           UPDATE users
           SET tournaments_won = tournaments_won + 1
+          WHERE id = ${participant.id}
+        `;
+            }
+            // update podium finishes for the top 3 winners
+            if (participant.id === firstPlace.id) {
+                yield (0, db_1.default) `
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
+          WHERE id = ${participant.id}
+        `;
+            }
+            else if (participant.id === secondPlace.id) {
+                yield (0, db_1.default) `
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
+          WHERE id = ${participant.id}
+        `;
+            }
+            else if (participant.id === thirdPlace.id) {
+                yield (0, db_1.default) `
+          UPDATE users
+          SET podium_finishes = podium_finishes + 1
           WHERE id = ${participant.id}
         `;
             }
@@ -1055,10 +1077,12 @@ GROUP BY u.id, u.username, u.image_url
 ORDER BY wins DESC LIMIT 3`;
     return winners;
 });
+exports.getSingleEliminationTournamentWinners = getSingleEliminationTournamentWinners;
 const getSwissTournamentWinners = (tournamentId) => __awaiter(void 0, void 0, void 0, function* () {
     const winners = yield (0, db_1.default) `SELECT u.id, u.username as name, u.image_url, tp.score FROM users u JOIN tournament_participants tp ON u.id = tp.user_id WHERE tp.tournament_id = ${tournamentId} ORDER BY tp.score DESC, tp.buchholz_score DESC, tp.sonneborn_berger_score DESC, u.rating DESC LIMIT 3`;
     return winners;
 });
+exports.getSwissTournamentWinners = getSwissTournamentWinners;
 const getRatingChangeForTournament = (userId, tournamentId) => __awaiter(void 0, void 0, void 0, function* () {
     let ratingChange = 0;
     const ratingChanges = yield (0, db_1.default) `SELECT
