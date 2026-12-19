@@ -139,6 +139,7 @@ const getAllLeaderboards = asyncHandler(async (req: Request, res: Response) => {
             COALESCE(u.is_guest, false) = false
             AND COALESCE(u.is_bot, false) = false
             AND u.is_rated = true
+            AND last_tournament_at >= NOW() - INTERVAL '30 days'
         )
         SELECT *
         FROM ranked_players
